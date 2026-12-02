@@ -35,4 +35,4 @@ Found a bug or have an idea for a new feature?
 - [Suggest a feature](https://github.com/john-walker123/RandomiserApp/issues)
   Feedback and suggestions are always welcome!
 
-## Download the latest release [here.](https://github.com/john-walker123/RandomiserApp/Releases)
+## Download the latest release [here.](https://github.com/john-walker123/RandomiserApp/releases)
