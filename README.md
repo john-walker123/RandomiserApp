@@ -36,7 +36,3 @@ Found a bug or have an idea for a new feature?
   Feedback and suggestions are always welcome!
 
 ## Download the latest release [here.](https://github.com/john-walker123/RandomiserApp/Releases)
-
----
-
-Made with SwiftUI.
