@@ -85,7 +85,7 @@ struct ColourGeneratorView: View {
 
             if !history.isEmpty {
                 VStack(spacing: 10) {
-                    Text("Previous colours — click to bring one back")
+                    Text("Previous colours (click to bring one back)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 30), spacing: 8)], spacing: 8) {
