@@ -25,9 +25,7 @@ The app is continuously being improved, with new tools, features and enhancement
 
 ## Built With
 
-- [Swift](https://www.swift.org/)
-- [SwiftUI](https://developer.apple.com/xcode/swiftui/)
-- [Swift Playgrounds](https://www.apple.com/swift/playgrounds/)
+- [Swift](https://www.swift.org/), specifically [SwiftUI](https://developer.apple.com/xcode/swiftui/)
 
 ## Feedback & Contributions
 
