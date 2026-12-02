@@ -7,138 +7,194 @@
 
 import SwiftUI
 
+enum Route: Hashable {
+    case category(ToolCategory)
+    case tool(Tool)
+}
+
 struct MenuView: View {
+    @AppStorage(SettingsKey.useFolders) private var useFolders = true
+    @AppStorage(SettingsKey.hasSeenOnboarding) private var hasSeenOnboarding = false
+    @State private var path: [Route] = []
+
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 28) {
-                    VStack(spacing: 4) {
-                        Text("Randomiser")
-                            .font(.largeTitle.weight(.bold))
-                        Text("Useful everyday tools, all in one place.")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
+        NavigationStack(path: $path) {
+            MenuPage(title: "Randomiser", subtitle: "Useful everyday tools, all in one place.") {
+                if useFolders {
+                    LazyVGrid(columns: MenuPage<EmptyView>.columns, spacing: 14) {
+                        ForEach(ToolCategory.allCases) { category in
+                            NavigationLink(value: Route.category(category)) {
+                                FolderCard(category: category)
+                            }
+                        }
                     }
-                    .multilineTextAlignment(.center)
-
-                    MenuSection(title: "Chance") {
-                        ToolLink(title: "Dice Roller", subtitle: "Roll a six-sided die",
-                                 symbol: "dice.fill", tint: .blue) { DiceRollerView() }
-                        ToolLink(title: "Coin Flip", subtitle: "Heads or tails",
-                                 symbol: "circle.lefthalf.filled", tint: .green) { CoinFlipView() }
-                        ToolLink(title: "Spin the Wheel", subtitle: "Let the wheel choose for you",
-                                 symbol: "chart.pie.fill", tint: .pink) { WheelSpinnerView() }
-                        ToolLink(title: "Card Draw", subtitle: "Draw from a shuffled deck",
-                                 symbol: "suit.spade.fill", tint: .indigo) { CardDrawView() }
-                        ToolLink(title: "Yes or No", subtitle: "Ask a question, get an answer",
-                                 symbol: "questionmark.bubble.fill", tint: .mint) { DecisionMakerView() }
-                    }
-
-                    MenuSection(title: "Generators") {
-                        ToolLink(title: "Random Number", subtitle: "Pick a number in any range",
-                                 symbol: "number", tint: .purple) { RandomNumberView() }
-                        ToolLink(title: "Password Generator", subtitle: "Memorable passwords",
-                                 symbol: "key.fill", tint: .orange) { PasswordGeneratorView() }
-                        ToolLink(title: "Team Generator", subtitle: "Split names into random teams",
-                                 symbol: "person.3.fill", tint: .teal) { TeamGeneratorView() }
-                        ToolLink(title: "Random Colour", subtitle: "Discover a new colour",
-                                 symbol: "paintpalette.fill", tint: .brown) { ColourGeneratorView() }
-                    }
-
-                    MenuSection(title: "Utilities") {
-                        ToolLink(title: "Currency Converter", subtitle: "Live exchange rates",
-                                 symbol: "arrow.left.arrow.right", tint: .red) { CurrencyConverterView() }
+                } else {
+                    ForEach(ToolCategory.allCases) { category in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(category.title)
+                                .font(.headline)
+                                .foregroundStyle(.secondary)
+                            ToolGrid(tools: category.tools)
+                        }
                     }
                 }
-                .frame(maxWidth: 440)
-                .padding(32)
-                .frame(maxWidth: .infinity)
             }
-            .background(Color(nsColor: .windowBackgroundColor))
+            .navigationTitle("Randomiser")
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .category(let category):
+                    MenuPage(title: category.title, subtitle: category.subtitle) {
+                        ToolGrid(tools: category.tools)
+                    }
+                    .navigationTitle(category.title)
+                case .tool(let tool):
+                    tool.destination
+                }
+            }
         }
-        .frame(minWidth: 480, minHeight: 520)
+        .frame(minWidth: 520, minHeight: 460)
+        .onChange(of: useFolders) {
+            // Card view has no folder pages, so drop any that are open.
+            path.removeAll { if case .category = $0 { true } else { false } }
+        }
+        .sheet(isPresented: Binding(get: { !hasSeenOnboarding },
+                                    set: { hasSeenOnboarding = !$0 })) {
+            OnboardingView { hasSeenOnboarding = true }
+        }
     }
 }
 
-/// A titled group of tools in the vertical list.
-private struct MenuSection<Content: View>: View {
+/// The scrolling page used by the home screen and by each folder.
+private struct MenuPage<Content: View>: View {
+    static var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 14)]
+    }
+
     let title: String
+    let subtitle: String
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 4)
-            VStack(spacing: 10) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.largeTitle.weight(.bold))
+                    Text(subtitle)
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+
                 content
+            }
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+            .frame(maxWidth: 960, alignment: .leading)
+            .padding(32)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+}
+
+private struct ToolGrid: View {
+    let tools: [Tool]
+
+    var body: some View {
+        LazyVGrid(columns: MenuPage<EmptyView>.columns, spacing: 14) {
+            ForEach(tools) { tool in
+                NavigationLink(value: Route.tool(tool)) {
+                    ToolCard(tool: tool)
+                }
             }
         }
     }
 }
 
-/// A home screen row that opens a tool.
-private struct ToolLink<Destination: View>: View {
-    let title: String
-    let subtitle: String
-    let symbol: String
-    let tint: Color
-    @ViewBuilder var destination: () -> Destination
+/// A folder tile showing a preview of the tools inside it.
+private struct FolderCard: View {
+    let category: ToolCategory
 
     var body: some View {
-        NavigationLink {
-            destination()
-        } label: {
-            ToolCard(title: title, subtitle: subtitle, symbol: symbol, tint: tint)
+        MenuTile {
+            VStack(alignment: .leading, spacing: 14) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(34), spacing: 8), count: 3),
+                          alignment: .leading, spacing: 8) {
+                    ForEach(category.tools.prefix(9)) { tool in
+                        IconBadge(symbol: tool.symbol, tint: tool.tint, size: 34)
+                    }
+                }
+                .frame(height: 118, alignment: .topLeading)
+                .accessibilityHidden(true)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(category.title, systemImage: "folder.fill")
+                            .font(.headline)
+                        Text("\(category.tools.count) tools")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
     }
 }
 
-/// A clickable row on the home screen.
-struct ToolCard: View {
-    let title: String
-    let subtitle: String
-    let symbol: String
-    let tint: Color
+/// A clickable tile for a single tool.
+private struct ToolCard: View {
+    let tool: Tool
 
+    var body: some View {
+        MenuTile {
+            HStack(spacing: 14) {
+                IconBadge(symbol: tool.symbol, tint: tool.tint, size: 40)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tool.title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Text(tool.subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "chevron.right")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+}
+
+private struct MenuTile<Content: View>: View {
+    @ViewBuilder var content: Content
     @State private var isHovered = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            IconBadge(symbol: symbol, tint: tint, size: 38)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer(minLength: 0)
-
-            Image(systemName: "chevron.right")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.tertiary)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isHovered
-                      ? Color(nsColor: .unemphasizedSelectedContentBackgroundColor)
-                      : Color(nsColor: .controlBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor))
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .onHover { isHovered = $0 }
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(isHovered
+                          ? Color(nsColor: .unemphasizedSelectedContentBackgroundColor)
+                          : Color(nsColor: .controlBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color(nsColor: .separatorColor))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .onHover { isHovered = $0 }
     }
 }
 
