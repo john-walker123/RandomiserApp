@@ -137,6 +137,8 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 /// A quieter button for secondary actions (e.g. Copy).
 struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.medium))
@@ -146,6 +148,7 @@ struct SecondaryButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(.primary.opacity(configuration.isPressed ? 0.12 : 0.06))
             )
+            .opacity(isEnabled ? 1 : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }

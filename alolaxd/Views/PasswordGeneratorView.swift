@@ -91,7 +91,6 @@ struct PasswordGeneratorView: View{
                     .buttonStyle(.secondaryAction)
                     .focusEffectDisabled()
                     .disabled(password.isEmpty)
-                    .opacity(password.isEmpty ? 0.4 : 1)
                 }
             }
 

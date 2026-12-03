@@ -12,37 +12,41 @@ struct WheelSpinnerView: View {
     @State private var newOption = ""
     @State private var rotation = 0.0
     @State private var isSpinning = false
-    @State private var winner: String?
+    @State private var winnerIndex: Int?
+
+    private var winner: String? {
+        winnerIndex.flatMap { options.indices.contains($0) ? options[$0] : nil }
+    }
 
     private var canSpin: Bool { options.count >= 2 && !isSpinning }
 
     func spin() {
         guard canSpin else { return }
         isSpinning = true
-        winner = nil
+        winnerIndex = nil
 
         let target = rotation + 360 * 5 + Double.random(in: 0..<360)
 
         withAnimation(.timingCurve(0.12, 0.8, 0.2, 1, duration: 4)) {
             rotation = target
         } completion: {
-            winner = options[WheelView.index(atPointerFor: rotation, count: options.count)]
+            winnerIndex = WheelView.index(atPointerFor: target, count: options.count)
             isSpinning = false
         }
     }
 
     func addOption() {
         let trimmed = newOption.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, options.count < 16 else { return }
+        guard !isSpinning, !trimmed.isEmpty, options.count < 16 else { return }
         options.append(trimmed)
         newOption = ""
-        winner = nil
+        winnerIndex = nil
     }
 
     func removeWinner() {
-        guard let winner, let index = options.firstIndex(of: winner) else { return }
-        options.remove(at: index)
-        self.winner = nil
+        guard let winnerIndex, options.indices.contains(winnerIndex) else { return }
+        options.remove(at: winnerIndex)
+        self.winnerIndex = nil
     }
 
     var body: some View {
@@ -102,7 +106,7 @@ struct WheelSpinnerView: View {
                     Button("Add", action: addOption)
                         .buttonStyle(.secondaryAction)
                         .focusEffectDisabled()
-                        .disabled(newOption.trimmingCharacters(in: .whitespaces).isEmpty || options.count >= 16)
+                        .disabled(newOption.trimmingCharacters(in: .whitespaces).isEmpty || options.count >= 16 || isSpinning)
                 }
 
                 VStack(spacing: 0) {
@@ -111,11 +115,15 @@ struct WheelSpinnerView: View {
                             Circle()
                                 .fill(WheelView.colour(for: index))
                                 .frame(width: 10, height: 10)
-                            Text(option)
-                            Spacer()
+                            TextField("Option", text: Binding(
+                                get: { options.indices.contains(index) ? options[index] : "" },
+                                set: { if options.indices.contains(index) { options[index] = $0 } }
+                            ))
+                            .textFieldStyle(.plain)
+                            .disabled(isSpinning)
                             Button {
                                 options.remove(at: index)
-                                winner = nil
+                                winnerIndex = nil
                             } label: {
                                 Image(systemName: "xmark")
                                     .font(.caption.weight(.semibold))
